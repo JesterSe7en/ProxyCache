@@ -10,6 +10,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/JesterSe7en/ProxyCache/internal/logger"
 )
 
 func main() {
@@ -26,22 +28,22 @@ func main() {
 	}
 
 	// Initialize logger
-	err := initLogger()
+	err := logger.InitLogger()
 	if err != nil {
-		LogError("cannot initialize logger", err)
+		logger.LogError("cannot initialize logger", err)
 		os.Exit(1)
 	}
-	defer closeLogger()
+	defer logger.CloseLogger()
 
 	// Load Redis configuration
 	redisConfig, err := loadConfig()
 	if err != nil {
-		LogError("cannot load Redis config", err)
+		logger.LogError("cannot load Redis config", err)
 		os.Exit(1)
 	}
 
 	if redisConfig == nil {
-		LogError("redis config is nil", nil)
+		logger.LogError("redis config is nil", nil)
 		os.Exit(1)
 	}
 
@@ -49,7 +51,7 @@ func main() {
 	redisCache := &RedisCache{nil}
 	redisClient, err := connectToRedis(redisConfig)
 	if err != nil || redisClient == nil {
-		LogError("cannot connect to Redis", err)
+		logger.LogError("cannot connect to Redis", err)
 		os.Exit(1)
 	}
 	redisCache.redisClient = redisClient
@@ -66,7 +68,7 @@ func main() {
 	go func() {
 		err := startServer(server, redisCache, *redirectURL, tb)
 		if !errors.Is(err, http.ErrServerClosed) {
-			LogError("cannot start web server", err)
+			logger.LogError("cannot start web server", err)
 			return
 		}
 	}()
@@ -81,8 +83,8 @@ func main() {
 	defer shutdownRelease()
 
 	if err := server.Shutdown(shutdownCtx); err != nil {
-		LogError("could not shutdown server gracefully: %v", err)
+		logger.LogError("could not shutdown server gracefully: %v", err)
 		os.Exit(1)
 	}
-	LogInfo("server gracefully shutdown.")
+	logger.LogInfo("server gracefully shutdown.")
 }

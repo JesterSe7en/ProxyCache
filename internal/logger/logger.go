@@ -1,4 +1,5 @@
-package main
+// Package logger provides a logger for the application
+package logger
 
 import (
 	"fmt"
@@ -8,11 +9,11 @@ import (
 )
 
 var (
-	Logger      *log.Logger
+	logger      *log.Logger
 	fileToWrite *os.File // Move file handle to a global variable for proper closure handling
 )
 
-func initLogger() error {
+func InitLogger() error {
 	year, month, day := time.Now().Date()
 	logFilename := fmt.Sprintf("%04d-%02d-%02d.txt", year, month, day)
 
@@ -24,18 +25,18 @@ func initLogger() error {
 		}
 	} else {
 		// Append to existing file
-		fileToWrite, err = os.OpenFile(logFilename, os.O_APPEND|os.O_WRONLY, 0644)
+		fileToWrite, err = os.OpenFile(logFilename, os.O_APPEND|os.O_WRONLY, 0o644)
 		if err != nil {
 			return fmt.Errorf("cannot open log file: %w", err)
 		}
 	}
 
 	// Initialize the logger with the file handle
-	Logger = log.New(fileToWrite, "", log.Ldate|log.Ltime)
+	logger = log.New(fileToWrite, "", log.Ldate|log.Ltime)
 	return nil
 }
 
-func closeLogger() {
+func CloseLogger() {
 	// Ensure the file is closed when the program exits
 	if fileToWrite != nil {
 		fileToWrite.Close()
@@ -44,22 +45,22 @@ func closeLogger() {
 
 // LogError logs non-fatal errors
 func LogError(message string, err error) {
-	Logger.SetPrefix("ERROR: ")
+	logger.SetPrefix("ERROR: ")
 	if err != nil {
-		Logger.Fatalf("%s: %v", message, err)
+		logger.Fatalf("%s: %v", message, err)
 	} else {
-		Logger.Println(message)
+		logger.Println(message)
 	}
 }
 
 // LogWarn logs warnings
 func LogWarn(message string) {
-	Logger.SetPrefix("WARN: ")
-	Logger.Println(message)
+	logger.SetPrefix("WARN: ")
+	logger.Println(message)
 }
 
 // LogInfo logs informational messages
 func LogInfo(message string) {
-	Logger.SetPrefix("INFO: ")
-	Logger.Println(message)
+	logger.SetPrefix("INFO: ")
+	logger.Println(message)
 }
