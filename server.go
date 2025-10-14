@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/JesterSe7en/ProxyCache/internal/logger"
 )
 
 type Cache interface {
@@ -29,8 +31,8 @@ func startServer(server *http.Server, cache Cache, redirectURL string, tb *Token
 		RootHandler(w, r, cache, redirectURL)
 	})
 
-	LogInfo(fmt.Sprintf("starting server on port %s", server.Addr))
-	LogInfo(fmt.Sprintf("redirect URL: %s", redirectURL))
+	logger.LogInfo(fmt.Sprintf("starting server on port %s", server.Addr))
+	logger.LogInfo(fmt.Sprintf("redirect URL: %s", redirectURL))
 
 	return server.ListenAndServe()
 }
@@ -41,33 +43,33 @@ func isValidPort(port int) bool {
 
 func RootHandler(w http.ResponseWriter, r *http.Request, cache Cache, redirectURL string) {
 	if cache == nil || redirectURL == "" {
-		LogError("invalid arguments provided; cannot handle request", nil)
+		logger.LogError("invalid arguments provided; cannot handle request", nil)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	LogInfo(fmt.Sprintf("request received: %s %s", r.Method, r.URL.Path))
+	logger.LogInfo(fmt.Sprintf("request received: %s %s", r.Method, r.URL.Path))
 
 	// get hash key
 	hashKey := getHashKey(r)
 	// check redis cache
 	cachedResponse, err := cache.getCachedResponse(hashKey)
 	if err != nil {
-		LogError("failed to get cached response", err)
+		logger.LogError("failed to get cached response", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
 	if len(cachedResponse) > 0 {
-		LogInfo("cache hit: returning cached response")
+		logger.LogInfo("cache hit: returning cached response")
 		w.Write(cachedResponse)
 		return
 	}
 
-	LogInfo("cache miss: forwarding request to redirect URL")
+	logger.LogInfo("cache miss: forwarding request to redirect URL")
 	res, err := forwardRequest(r, redirectURL)
 	if err != nil {
-		LogError("failed to forward request", err)
+		logger.LogError("failed to forward request", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -75,22 +77,22 @@ func RootHandler(w http.ResponseWriter, r *http.Request, cache Cache, redirectUR
 
 	resData, err := io.ReadAll(res.Body)
 	if err != nil {
-		LogError("failed to read response body", err)
+		logger.LogError("failed to read response body", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
-	LogInfo("forward request complete; caching response")
+	logger.LogInfo("forward request complete; caching response")
 	err = cache.setCachedResponse(hashKey, resData, defaultExpiration)
 	if err != nil {
-		LogError("failed to cache response", err)
+		logger.LogError("failed to cache response", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
 	w.Write(resData)
 
-	LogInfo(fmt.Sprintf("response sent: %s %s", r.Method, r.URL.Path))
+	logger.LogInfo(fmt.Sprintf("response sent: %s %s", r.Method, r.URL.Path))
 }
 
 // forwardRequest forwards the given request to the given redirect URL.
