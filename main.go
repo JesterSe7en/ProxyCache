@@ -11,8 +11,15 @@ import (
 	"syscall"
 	"time"
 
+	c "github.com/JesterSe7en/ProxyCache/internal/cache"
 	"github.com/JesterSe7en/ProxyCache/internal/logger"
+	"github.com/JesterSe7en/ProxyCache/internal/proxy"
+	"github.com/JesterSe7en/ProxyCache/internal/ratelimit"
 )
+
+func isValidPort(port int) bool {
+	return port > 0 && port <= 65535
+}
 
 func main() {
 	// Parse command-line arguments
@@ -36,7 +43,7 @@ func main() {
 	defer logger.CloseLogger()
 
 	// Load Redis configuration
-	redisConfig, err := loadConfig()
+	redisConfig, err := c.LoadConfig()
 	if err != nil {
 		logger.LogError("cannot load Redis config", err)
 		os.Exit(1)
@@ -48,25 +55,27 @@ func main() {
 	}
 
 	// Connect to Redis
-	redisCache := &RedisCache{nil}
-	redisClient, err := connectToRedis(redisConfig)
+	redisCache := &c.RedisCache{}
+	redisClient, err := c.ConnectToRedis(redisConfig)
 	if err != nil || redisClient == nil {
 		logger.LogError("cannot connect to Redis", err)
 		os.Exit(1)
 	}
-	redisCache.redisClient = redisClient
+
+	// TODO: There's probably a better way to do this
+	redisCache.RedisClient = redisClient
 
 	// Start HTTP server
 	server := &http.Server{
 		Addr: fmt.Sprintf(":%d", *port),
 	}
 
-	tb := NewTokenBucket(100, 10, 1*time.Second)
-	go tb.refillTokens()
-	defer tb.stop()
+	tb := ratelimit.NewTokenBucket(100, 10, 1*time.Second)
+	go tb.RefillTokens()
+	defer tb.Stop()
 
 	go func() {
-		err := startServer(server, redisCache, *redirectURL, tb)
+		err := proxy.StartServer(server, redisCache, *redirectURL, tb)
 		if !errors.Is(err, http.ErrServerClosed) {
 			logger.LogError("cannot start web server", err)
 			return

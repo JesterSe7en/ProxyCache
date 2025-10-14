@@ -1,4 +1,5 @@
-package main
+// Package cache provides a Redis cache implementation for storing responses.
+package cache
 
 import (
 	"context"
@@ -14,13 +15,13 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-var defaultExpiration = time.Hour * 24
+const DefaultExpiration = time.Hour * 24
 
 type RedisCache struct {
-	redisClient *redis.Client
+	RedisClient *redis.Client
 }
 
-func connectToRedis(redisConfig *Config) (*redis.Client, error) {
+func ConnectToRedis(redisConfig *Config) (*redis.Client, error) {
 	if redisConfig == nil {
 		return nil, fmt.Errorf("no Redis config provided")
 	}
@@ -44,7 +45,7 @@ func connectToRedis(redisConfig *Config) (*redis.Client, error) {
 	return client, nil // Return the connected Redis client
 }
 
-func getHashKey(req *http.Request) string {
+func (rc *RedisCache) GetHashKey(req *http.Request) string {
 	// use the SHA256 algo to generate hash
 	// use in combination of the request method, path, and query (sorted)
 
@@ -74,13 +75,10 @@ func getHashKey(req *http.Request) string {
 	hashedKey := hex.EncodeToString(hash.Sum(nil))
 
 	return hashedKey
-
 }
 
-// (rc *RedisCache), this is called a pointer reciver
-// the RedisCache refenerece is the original and not a copy
-func (rc *RedisCache) getCachedResponse(key string) ([]byte, error) {
-	if rc.redisClient == nil {
+func (rc *RedisCache) GetCachedResponse(key string) ([]byte, error) {
+	if rc.RedisClient == nil {
 		return nil, fmt.Errorf("cannot get cached response: no Redis client provided")
 	}
 
@@ -88,7 +86,7 @@ func (rc *RedisCache) getCachedResponse(key string) ([]byte, error) {
 		return nil, fmt.Errorf("key cannot be empty")
 	}
 
-	val, err := rc.redisClient.Get(context.Background(), key).Result()
+	val, err := rc.RedisClient.Get(context.Background(), key).Result()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get cached response: %w", err)
 	}
@@ -96,8 +94,8 @@ func (rc *RedisCache) getCachedResponse(key string) ([]byte, error) {
 	return []byte(val), nil
 }
 
-func (rc *RedisCache) setCachedResponse(key string, value []byte, expiration time.Duration) error {
-	if rc.redisClient == nil {
+func (rc *RedisCache) SetCachedResponse(key string, value []byte, expiration time.Duration) error {
+	if rc.RedisClient == nil {
 		return fmt.Errorf("cannot set cached response: no Redis client provided")
 	}
 	if key == "" || value == nil {
@@ -105,10 +103,10 @@ func (rc *RedisCache) setCachedResponse(key string, value []byte, expiration tim
 	}
 
 	if expiration == 0 {
-		expiration = defaultExpiration
+		expiration = DefaultExpiration
 	}
 
-	err := rc.redisClient.Set(context.Background(), key, value, expiration)
+	err := rc.RedisClient.Set(context.Background(), key, value, expiration)
 
 	// TODO: does this return nil or redis.nil on success?
 	return err.Err()

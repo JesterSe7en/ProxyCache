@@ -1,21 +1,17 @@
-package main
+package proxy
 
 import (
 	"fmt"
 	"io"
 	"net/http"
-	"time"
 
+	c "github.com/JesterSe7en/ProxyCache/internal/cache"
 	"github.com/JesterSe7en/ProxyCache/internal/logger"
+	"github.com/JesterSe7en/ProxyCache/internal/ratelimit"
 )
 
-type Cache interface {
-	getCachedResponse(key string) ([]byte, error)
-	setCachedResponse(key string, value []byte, expiration time.Duration) error
-}
-
 // Just pass Cache as interfaces are reference types. i.e. this will be passed by reference
-func startServer(server *http.Server, cache Cache, redirectURL string, tb *TokenBucket) error {
+func StartServer(server *http.Server, cache c.Cache, redirectURL string, tb *ratelimit.TokenBucket) error {
 	if server == nil || redirectURL == "" || cache == nil || tb == nil {
 		return fmt.Errorf("invalid arguments provided; cannot start server")
 	}
@@ -37,11 +33,7 @@ func startServer(server *http.Server, cache Cache, redirectURL string, tb *Token
 	return server.ListenAndServe()
 }
 
-func isValidPort(port int) bool {
-	return port > 0 && port <= 65535
-}
-
-func RootHandler(w http.ResponseWriter, r *http.Request, cache Cache, redirectURL string) {
+func RootHandler(w http.ResponseWriter, r *http.Request, cache c.Cache, redirectURL string) {
 	if cache == nil || redirectURL == "" {
 		logger.LogError("invalid arguments provided; cannot handle request", nil)
 		w.WriteHeader(http.StatusInternalServerError)
@@ -51,9 +43,9 @@ func RootHandler(w http.ResponseWriter, r *http.Request, cache Cache, redirectUR
 	logger.LogInfo(fmt.Sprintf("request received: %s %s", r.Method, r.URL.Path))
 
 	// get hash key
-	hashKey := getHashKey(r)
+	hashKey := cache.GetHashKey(r)
 	// check redis cache
-	cachedResponse, err := cache.getCachedResponse(hashKey)
+	cachedResponse, err := cache.GetCachedResponse(hashKey)
 	if err != nil {
 		logger.LogError("failed to get cached response", err)
 		w.WriteHeader(http.StatusInternalServerError)
@@ -62,7 +54,11 @@ func RootHandler(w http.ResponseWriter, r *http.Request, cache Cache, redirectUR
 
 	if len(cachedResponse) > 0 {
 		logger.LogInfo("cache hit: returning cached response")
-		w.Write(cachedResponse)
+		_, err := w.Write(cachedResponse)
+		if err != nil {
+			logger.LogError("failed to write cached response", err)
+			return
+		}
 		return
 	}
 
@@ -83,7 +79,7 @@ func RootHandler(w http.ResponseWriter, r *http.Request, cache Cache, redirectUR
 	}
 
 	logger.LogInfo("forward request complete; caching response")
-	err = cache.setCachedResponse(hashKey, resData, defaultExpiration)
+	err = cache.SetCachedResponse(hashKey, resData, c.DefaultExpiration)
 	if err != nil {
 		logger.LogError("failed to cache response", err)
 		w.WriteHeader(http.StatusInternalServerError)

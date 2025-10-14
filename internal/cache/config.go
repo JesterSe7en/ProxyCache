@@ -1,4 +1,4 @@
-package main
+package cache
 
 import (
 	"fmt"
@@ -12,7 +12,7 @@ type Config struct {
 	databaseIndex int
 }
 
-func loadConfig() (*Config, error) {
+func LoadConfig() (*Config, error) {
 	redisURL := os.Getenv("REDIS_URL")
 
 	if redisURL == "" {

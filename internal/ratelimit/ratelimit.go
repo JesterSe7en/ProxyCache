@@ -1,4 +1,4 @@
-package main
+package ratelimit
 
 import (
 	"sync"
@@ -22,11 +22,11 @@ func NewTokenBucket(maxTokens, tokensPerInterval int, refillInterval time.Durati
 		refillInterval:    refillInterval,
 		stopCh:            make(chan struct{}),
 	}
-	
+
 	return tb
 }
 
-func (tb *TokenBucket) refillTokens() {
+func (tb *TokenBucket) RefillTokens() {
 	ticker := time.NewTicker(tb.refillInterval)
 	// inifinite loop and listen for the ticker to signal "<-ticker.C" ever tb.refillInterval
 	// time.  Once recieved, it will start to add tokens to the bucket.
@@ -46,7 +46,7 @@ func (tb *TokenBucket) refillTokens() {
 	}
 }
 
-func (tb *TokenBucket) stop() {
+func (tb *TokenBucket) Stop() {
 	close(tb.stopCh)
 }
 
