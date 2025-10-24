@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/JesterSe7en/ProxyCache/cmd"
 	c "github.com/JesterSe7en/ProxyCache/internal/cache"
 	"github.com/JesterSe7en/ProxyCache/internal/logger"
 	"github.com/JesterSe7en/ProxyCache/internal/proxy"
@@ -22,6 +23,7 @@ func isValidPort(port int) bool {
 }
 
 func main() {
+	cmd.Execute() // TODO: This should be the only line here
 	// Parse command-line arguments
 	port := flag.Int("port", -1, "Required. The port on which the server will listen for incoming requests")
 	redirectURL := flag.String("redirectURL", "", "Required. The URL of the external service to be proxied")
